@@ -88,6 +88,20 @@
 (defmethod reset-note-type :before (type &key verbose &allow-other-keys)
   (when verbose (format t "~&Resetting ~a" type)))
 
+;;; keywords listed in this function call don't get reset from reset-note-type
+;;; EXAMPLE
+#|
+(dont-reset-these :pad :rest-param)
+|#
+(defmacro dont-reset-these (type &rest keywords)
+  (let ((accessors (mapcar (lambda (k) (intern (symbol-name k))) keywords))
+        (temps (mapcar (lambda (k) (gensym (symbol-name k))) keywords)))
+    `(defmethod reset-note-type :around ((ty (eql ,type)) &key &allow-other-keys)
+       (let ,(mapcar (lambda (tmp acc) `(,tmp (,acc ty))) temps accessors)
+	 (prog1 (call-next-method)
+	   (setf ,@(mapcan (lambda (acc tmp) (list `(,acc ty) tmp))
+			   accessors temps)))))))
+
 (defmethod generate-new-notes (type time &rest keys &key &allow-other-keys)
   (list (apply #'get-new-note type time keys)))
 

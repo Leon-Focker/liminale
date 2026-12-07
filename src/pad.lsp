@@ -96,11 +96,10 @@
 		    ;; how many notes between rests:
 		    (+ (* (expt (- 1 (rest-param type)) 1.5) 60) 10)))
 	(setf (since-rest type) 0)
-	(print 'mau)
-	(print time)
 	;; time of rest
 	(setf (resume-at type)
 	      (+ time
+		 (apply #'max (mapcar #'note-time-left active-pad-notes))
 		 (get-random-original-dur-aux
 		  '()
 		  10

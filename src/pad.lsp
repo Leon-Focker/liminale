@@ -31,7 +31,11 @@
   :freq-ratios *pad-ratios*
   :vel-mod (get-sine-modulator 300 (* pi 1/2))
   :density-mod (get-cut-off-sine-modulator 500 0.4 0.3 -0.4)
-  )
+  :rest-param 0 ; User-set, from 0 to 1
+  :since-rest 0
+  :resume-at 0)
+
+(dont-reset-these :pad :rest-param)
 
 ;; *** is-older-pad
 (defun is-older-pad (note &optional (min-time 3500))
@@ -64,7 +68,7 @@
   (make-note :start time
 	     :type type
 	     :duration (get-new-duration type)
-	     :velocity (get-mod-value (vel-mod type) time)
+	     :velocity (max (get-mod-value (vel-mod type) time) 0.01)
 	     :freq (apply #'get-new-frequency type freqs)))
 
 ;; *** generate-new-notes
@@ -83,22 +87,45 @@
 	 (chance-per-check-1 (/ chance-per-minute-1 checks-per-minute))
 	 (chance-per-check-2 (/ chance-per-minute-2 checks-per-minute)))
     (flet ((new-note ()
+	     (incf (since-rest type))
 	     (apply #'get-new-note type time
 		    :freqs (mapcar #'note-freq active-pad-notes)
 		    keys)))
-      (case (length active-pad-notes)
-	((0 1 2)
-	 (let ((new (new-note)))
-	   (cons new
-		 (apply #'generate-new-notes type time
-			:active-notes (cons new active-pad-notes)
-			keys))))
-	((3 4 5)
-	 (when (<= (random-liminale) chance-per-check-1)
-	   (list (new-note))))
-	((6 7)
-	 (when (and (< (get-mod-value (vel-mod type) time) 0.2)
-		    (<= (random-liminale) chance-per-check-2))
-	   (list (new-note))))))))
+      (when (and (> (rest-param type) 0)
+		 (> (since-rest type)
+		    ;; how many notes between rests:
+		    (+ (* (expt (- 1 (rest-param type)) 1.5) 60) 10)))
+	(setf (since-rest type) 0)
+	(print 'mau)
+	(print time)
+	;; time of rest
+	(setf (resume-at type)
+	      (+ time
+		 (get-random-original-dur-aux
+		  '()
+		  10
+		  (* 1000 (+ (* (expt (rest-param type) 1.5) 20) 1))
+		  (* 1000 (+ (* (expt (rest-param type) 1.5) 50) 15))))))
+      (when (>= time (resume-at type))
+	(case (length active-pad-notes)
+	  (0
+	   (let ((new (new-note)))
+	     (cons new
+		   (apply #'generate-new-notes type time
+			  :active-notes (cons new active-pad-notes)
+			  keys))))
+	  ((1 2)
+	   (let ((new (new-note)))
+	     (cons new
+		   (apply #'generate-new-notes type time
+			  :active-notes (cons new active-pad-notes)
+			  keys))))
+	  ((3 4 5)
+	   (when (<= (random-liminale) chance-per-check-1)
+	     (list (new-note))))
+	  ((6 7)
+	   (when (and (< (get-mod-value (vel-mod type) time) 0.2)
+		      (<= (random-liminale) chance-per-check-2))
+	     (list (new-note)))))))))
 
 ;; EOF pad.lsp

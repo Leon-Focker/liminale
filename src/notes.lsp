@@ -114,8 +114,15 @@
     (round result)))
 
 (defun get-random-original-dur (type last-durs similar-dur-percent)
-  (let ((min-mult (ceiling (min-duration type) *liminale-grid-mseconds*))
-	(max-mult (floor (max-duration type) *liminale-grid-mseconds*)))
+  (get-random-original-dur-aux
+   last-durs
+   similar-dur-percent
+   (min-duration type)
+   (max-duration type)))
+
+(defun get-random-original-dur-aux (last-durs similar-dur-percent min-secs max-secs)
+  (let ((min-mult (ceiling min-secs *liminale-grid-mseconds*))
+	(max-mult (floor max-secs *liminale-grid-mseconds*)))
     (labels ((helper (last-durs i)
 	       (let* ((random-nr (random-nldd 0.8 (random-liminale)))
 		      (mult (round (scale-to-log random-nr min-mult max-mult)))
